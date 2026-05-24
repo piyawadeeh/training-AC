@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบคำนวนค่าบริการแอร์</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: rgb(249, 249, 247);
+      -webkit-font-smoothing: antialiased;
+      color: #1A1A1A;
+    }
+    .input-field {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      color: #1A1A1A;
+      outline: none;
+      transition: box-shadow 0.15s;
+    }
+    .input-field:focus {
+      box-shadow: 0 0 0 2px #1A1A1A;
+    }
+    .input-field::placeholder { color: #888780; }
+    .input-field option { color: #1A1A1A; }
+
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      padding: 24px;
+    }
+    .card-dashed {
+      background: transparent;
+      border: 1px dashed rgba(0, 0, 0, 0.15);
+      border-radius: 12px;
+      padding: 24px;
+    }
+    .btn-primary {
+      background: #1A1A1A;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 32px;
+      font-size: 14px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      white-space: nowrap;
+    }
+    .btn-primary:hover { opacity: 0.82; }
+    .btn-primary:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #1A1A1A;
+    }
+    .btn-secondary {
+      background: #ffffff;
+      color: #1A1A1A;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 8px;
+      padding: 8px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .btn-secondary:hover { background: #F1EFE8; }
+
+    .btn-remove {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #888780;
+      padding: 4px;
+      border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+      display: flex; align-items: center;
+    }
+    .btn-remove:hover { color: #1A1A1A; background: #F1EFE8; }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1A1A1A;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: #1A1A1A;
+      margin-bottom: 6px;
+    }
+    .divider { border: none; border-top: 1px solid rgba(0,0,0,0.08); margin: 0; }
+
+    .service-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(0,0,0,0.07);
+    }
+    .service-row:last-child { border-bottom: none; }
+
+    .booking-badge {
+      display: inline-block;
+      background: #1A1A1A;
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      padding: 5px 0;
+    }
+    .total-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 600;
+      padding: 12px 0 0 0;
+      border-top: 1px solid rgba(0,0,0,0.1);
+      margin-top: 8px;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      background: #F1EFE8;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 500;
+      gap: 4px;
+    }
+    .empty-list {
+      text-align: center;
+      color: #888780;
+      font-size: 14px;
+      padding: 24px 0;
+    }
+
+    @media (max-width: 768px) {
+      .main-grid { grid-template-columns: 1fr !important; }
+      .add-row { grid-template-columns: 1fr 1fr !important; }
+      .add-row .btn-primary { grid-column: span 2; }
+    }
+  </style>
+</head>
+<body class="min-h-screen py-8 px-4">
+
+  <!-- Header -->
+  <div style="max-width: 960px; margin: 0 auto 28px auto;">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="3" width="20" height="8" rx="2"/>
+        <path d="M7 11v2a5 5 0 0 0 10 0v-2"/>
+        <line x1="12" y1="16" x2="12" y2="21"/>
+        <line x1="8" y1="21" x2="16" y2="21"/>
+      </svg>
+      <h1 style="font-size:23px; font-weight:600; color:#1A1A1A; margin:0;">ระบบคำนวนค่าบริการแอร์</h1>
+    </div>
+    <p style="font-size:14px; color:#888780; margin:0;">กรอกข้อมูลการบริการเพื่อคำนวนราคาและสร้างใบจองบริการ</p>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="main-grid" style="max-width:960px; margin:0 auto; display:grid; grid-template-columns:1fr 360px; gap:20px; align-items:start;">
+
+    <!-- LEFT: Form -->
+    <div style="display:flex; flex-direction:column; gap:20px;">
+
+      <!-- Section 1: Service Items -->
+      <div class="card">
+        <div class="section-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+            <rect x="9" y="3" width="6" height="4" rx="1"/>
+            <line x1="9" y1="12" x2="15" y2="12"/>
+            <line x1="9" y1="16" x2="13" y2="16"/>
+          </svg>
+          รายการบริการ
+        </div>
+
+        <!-- Add service row -->
+        <div class="add-row" style="display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end; margin-bottom:16px;">
+          <div>
+            <label for="svcType">ประเภทบริการ</label>
+            <select id="svcType" class="input-field">
+              <option value="">-- เลือกบริการ --</option>
+              <option value="clean">ล้างแอร์</option>
+              <option value="repair">ซ่อมแอร์</option>
+              <option value="install">ติดตั้งแอร์</option>
+            </select>
+          </div>
+          <div>
+            <label for="svcSize">ขนาดแอร์</label>
+            <select id="svcSize" class="input-field">
+              <option value="">-- เลือกขนาด --</option>
+              <option value="9000">9,000 BTU</option>
+              <option value="12000">12,000 BTU</option>
+              <option value="18000">18,000 BTU</option>
+              <option value="24000">24,000 BTU</option>
+            </select>
+          </div>
+          <button class="btn-primary" onclick="addServiceItem()" style="padding:10px 20px;">
+            + เพิ่ม
+          </button>
+        </div>
+
+        <!-- Items list -->
+        <div id="itemsList">
+          <div class="empty-list" id="emptyMsg">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#888780" stroke-width="1.5" style="margin:0 auto 8px auto; display:block;">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            ยังไม่มีรายการบริการ — กรุณาเพิ่มอย่างน้อย 1 รายการ
+          </div>
+        </div>
+
+        <div id="itemsError" style="display:none; color:#c0392b; font-size:13px; margin-top:8px;">กรุณาเพิ่มรายการบริการอย่างน้อย 1 รายการ</div>
+      </div>
+
+      <!-- Section 2: Customer Info -->
+      <div class="card">
+        <div class="section-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          ข้อมูลลูกค้า
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+          <div>
+            <label for="custName">ชื่อ-นามสกุล <span style="color:#c0392b;">*</span></label>
+            <input id="custName" type="text" class="input-field" placeholder="เช่น สมชาย ใจดี" />
+            <div id="custNameError" style="display:none; color:#c0392b; font-size:12px; margin-top:4px;">กรุณากรอกชื่อ-นามสกุล</div>
+          </div>
+          <div>
+            <label for="custPhone">เบอร์โทรศัพท์ <span style="color:#c0392b;">*</span></label>
+            <input id="custPhone" type="tel" class="input-field" placeholder="เช่น 081-234-5678" />
+            <div id="custPhoneError" style="display:none; color:#c0392b; font-size:12px; margin-top:4px;">กรุณากรอกเบอร์โทรศัพท์</div>
+          </div>
+          <div style="grid-column: span 2;">
+            <label for="custAddress">ที่อยู่สำหรับให้บริการ <span style="color:#c0392b;">*</span></label>
+            <textarea id="custAddress" class="input-field" rows="2" placeholder="เช่น 123/4 ถ.พหลโยธิน แขวงลาดยาว เขตจตุจักร กรุงเทพฯ" style="resize:vertical;"></textarea>
+            <div id="custAddressError" style="display:none; color:#c0392b; font-size:12px; margin-top:4px;">กรุณากรอกที่อยู่</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 3: Appointment & Distance -->
+      <div class="card">
+        <div class="section-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          นัดหมายและระยะทาง
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px;">
+          <div>
+            <label for="svcDate">วันที่ให้บริการ <span style="color:#c0392b;">*</span></label>
+            <input id="svcDate" type="date" class="input-field" />
+            <div id="svcDateError" style="display:none; color:#c0392b; font-size:12px; margin-top:4px;">กรุณาเลือกวันที่</div>
+          </div>
+          <div>
+            <label for="svcTime">เวลาที่ให้บริการ <span style="color:#c0392b;">*</span></label>
+            <select id="svcTime" class="input-field">
+              <option value="">-- เลือกเวลา --</option>
+              <option value="08:00">08:00 น.</option>
+              <option value="09:00">09:00 น.</option>
+              <option value="10:00">10:00 น.</option>
+              <option value="11:00">11:00 น.</option>
+              <option value="12:00">12:00 น.</option>
+              <option value="13:00">13:00 น.</option>
+              <option value="14:00">14:00 น.</option>
+              <option value="15:00">15:00 น.</option>
+              <option value="16:00">16:00 น.</option>
+            </select>
+            <div id="svcTimeError" style="display:none; color:#c0392b; font-size:12px; margin-top:4px;">กรุณาเลือกเวลา</div>
+          </div>
+          <div>
+            <label for="distance">ระยะทาง</label>
+            <select id="distance" class="input-field" onchange="updateLiveSummary()">
+              <option value="0">ไม่เกิน 5 กม. (ฟรี)</option>
+              <option value="100">5 – 10 กม. (+100 บาท)</option>
+              <option value="200">10 – 20 กม. (+200 บาท)</option>
+              <option value="300">20 – 30 กม. (+300 บาท)</option>
+              <option value="500">มากกว่า 30 กม. (+500 บาท)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submit -->
+      <div style="display:flex; gap:12px; justify-content:flex-end; padding-bottom:8px;">
+        <button class="btn-secondary" onclick="resetForm()">ล้างข้อมูล</button>
+        <button class="btn-primary" onclick="calculateAndBook()" style="padding:10px 40px;">
+          คำนวนและสร้างใบจอง
+        </button>
+      </div>
+
+    </div><!-- /LEFT -->
+
+    <!-- RIGHT: Summary -->
+    <div style="position:sticky; top:24px; display:flex; flex-direction:column; gap:16px;">
+
+      <!-- Live price summary -->
+      <div class="card" id="liveSummaryCard">
+        <div class="section-title" style="margin-bottom:16px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+          </svg>
+          สรุปค่าบริการ
+        </div>
+        <div id="liveSummaryItems">
+          <div class="empty-list" style="padding:16px 0;">ยังไม่มีรายการ</div>
+        </div>
+      </div>
+
+      <!-- Booking result (hidden until submitted) -->
+      <div class="card" id="bookingResult" style="display:none; border: 1.5px solid #1A1A1A;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A1A1A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            <span style="font-size:15px; font-weight:600;">ใบจองบริการ</span>
+          </div>
+          <span class="booking-badge" id="bookingNumber">AC-00000000-0000</span>
+        </div>
+        <hr class="divider" style="margin-bottom:14px;" />
+        <div id="bookingDetails"></div>
+      </div>
+
+    </div><!-- /RIGHT -->
+  </div><!-- /main grid -->
+
+  <!-- Price reference -->
+  <div style="max-width:960px; margin:24px auto 0 auto;">
+    <details style="cursor:pointer;">
+      <summary style="font-size:13px; color:#888780; font-weight:500; user-select:none; list-style:none; display:flex; align-items:center; gap:6px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#888780" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        ดูตารางราคาค่าบริการอ้างอิง
+      </summary>
+      <div style="margin-top:12px; overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:13px; background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.08);">
+          <thead>
+            <tr style="background:#1A1A1A; color:#fff;">
+              <th style="padding:10px 16px; text-align:left; font-weight:500;">บริการ</th>
+              <th style="padding:10px 16px; text-align:right; font-weight:500;">9,000 BTU</th>
+              <th style="padding:10px 16px; text-align:right; font-weight:500;">12,000 BTU</th>
+              <th style="padding:10px 16px; text-align:right; font-weight:500;">18,000 BTU</th>
+              <th style="padding:10px 16px; text-align:right; font-weight:500;">24,000 BTU</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid rgba(0,0,0,0.07);">
+              <td style="padding:10px 16px; font-weight:500;">ล้างแอร์</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">600</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">700</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">900</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">1,100</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(0,0,0,0.07); background:rgb(249,249,247);">
+              <td style="padding:10px 16px; font-weight:500;">ซ่อมแอร์</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">1,200</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">1,500</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">1,800</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">2,200</td>
+            </tr>
+            <tr>
+              <td style="padding:10px 16px; font-weight:500;">ติดตั้งแอร์</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">2,000</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">2,500</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">3,000</td>
+              <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">3,500</td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="font-size:12px; color:#888780; margin:8px 0 0 4px;">* ราคาหน่วย: บาท/เครื่อง ยังไม่รวมค่าเดินทาง</p>
+      </div>
+    </details>
+  </div>
+
+<script>
+  // ─── Data ───────────────────────────────────────────────────────────────────
+  const RATES = {
+    clean:   { 9000: 600,  12000: 700,  18000: 900,  24000: 1100 },
+    repair:  { 9000: 1200, 12000: 1500, 18000: 1800, 24000: 2200 },
+    install: { 9000: 2000, 12000: 2500, 18000: 3000, 24000: 3500 },
+  };
+  const SVC_LABEL = { clean: 'ล้างแอร์', repair: 'ซ่อมแอร์', install: 'ติดตั้งแอร์' };
+
+  let items = []; // { id, type, size, price }
+
+  // ─── Add Item ───────────────────────────────────────────────────────────────
+  function addServiceItem() {
+    const type = document.getElementById('svcType').value;
+    const size = document.getElementById('svcSize').value;
+    if (!type || !size) {
+      if (!type) document.getElementById('svcType').style.boxShadow = '0 0 0 2px #c0392b';
+      if (!size) document.getElementById('svcSize').style.boxShadow = '0 0 0 2px #c0392b';
+      setTimeout(() => {
+        document.getElementById('svcType').style.boxShadow = '';
+        document.getElementById('svcSize').style.boxShadow = '';
+      }, 1800);
+      return;
+    }
+    const price = RATES[type][parseInt(size)];
+    items.push({ id: Date.now(), type, size: parseInt(size), price });
+    document.getElementById('svcType').value = '';
+    document.getElementById('svcSize').value = '';
+    renderItems();
+    updateLiveSummary();
+    document.getElementById('itemsError').style.display = 'none';
+  }
+
+  function removeItem(id) {
+    items = items.filter(i => i.id !== id);
+    renderItems();
+    updateLiveSummary();
+  }
+
+  // ─── Render Items List ───────────────────────────────────────────────────────
+  function renderItems() {
+    const list = document.getElementById('itemsList');
+    const emptyMsg = document.getElementById('emptyMsg');
+
+    if (items.length === 0) {
+      list.innerHTML = `
+        <div class="empty-list" id="emptyMsg">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#888780" stroke-width="1.5" style="margin:0 auto 8px auto; display:block;">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          ยังไม่มีรายการบริการ — กรุณาเพิ่มอย่างน้อย 1 รายการ
+        </div>`;
+      return;
+    }
+
+    const rows = items.map((item, idx) => `
+      <div class="service-row">
+        <div>
+          <div style="font-size:14px; font-weight:500; color:#1A1A1A; margin-bottom:3px;">
+            ${idx + 1}. ${SVC_LABEL[item.type]}
+          </div>
+          <span class="tag">${item.size.toLocaleString()} BTU</span>
+        </div>
+        <div style="text-align:right; font-size:14px; font-weight:500; color:#1A1A1A;">
+          ${item.price.toLocaleString()} บาท
+        </div>
+        <button class="btn-remove" onclick="removeItem(${item.id})" title="ลบรายการ">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6"/><path d="M14 11v6"/>
+          </svg>
+        </button>
+      </div>`).join('');
+
+    list.innerHTML = rows;
+  }
+
+  // ─── Live Summary (right panel) ─────────────────────────────────────────────
+  function updateLiveSummary() {
+    const travelFee = parseInt(document.getElementById('distance').value) || 0;
+    const subtotal = items.reduce((s, i) => s + i.price, 0);
+    const total = subtotal + travelFee;
+
+    const container = document.getElementById('liveSummaryItems');
+
+    if (items.length === 0 && travelFee === 0) {
+      container.innerHTML = `<div class="empty-list" style="padding:12px 0;">ยังไม่มีรายการ</div>`;
+      return;
+    }
+
+    const itemLines = items.map(item => `
+      <div class="summary-line">
+        <span style="color:#1A1A1A;">${SVC_LABEL[item.type]} (${item.size.toLocaleString()} BTU)</span>
+        <span style="font-weight:500;">${item.price.toLocaleString()}</span>
+      </div>`).join('');
+
+    container.innerHTML = `
+      ${itemLines}
+      <div class="summary-line" style="margin-top:6px;">
+        <span style="color:#888780;">ค่าบริการรวม</span>
+        <span style="color:#888780;">${subtotal.toLocaleString()}</span>
+      </div>
+      <div class="summary-line">
+        <span style="color:#888780;">ค่าเดินทาง</span>
+        <span style="color:#888780;">${travelFee === 0 ? 'ฟรี' : '+' + travelFee.toLocaleString()}</span>
+      </div>
+      <div class="total-line">
+        <span>ยอดรวมทั้งสิ้น</span>
+        <span style="font-size:18px;">${total.toLocaleString()} <span style="font-size:13px; font-weight:400;">บาท</span></span>
+      </div>`;
+  }
+
+  // ─── Validation ──────────────────────────────────────────────────────────────
+  function validate() {
+    let ok = true;
+    const show = (id, vis) => document.getElementById(id).style.display = vis ? 'block' : 'none';
+    const highlight = (id, err) => {
+      const el = document.getElementById(id);
+      el.style.boxShadow = err ? '0 0 0 2px #c0392b' : '';
+    };
+
+    if (items.length === 0) { show('itemsError', true); ok = false; }
+    else show('itemsError', false);
+
+    const name = document.getElementById('custName').value.trim();
+    show('custNameError', !name); highlight('custName', !name);
+    if (!name) ok = false;
+
+    const phone = document.getElementById('custPhone').value.trim();
+    show('custPhoneError', !phone); highlight('custPhone', !phone);
+    if (!phone) ok = false;
+
+    const address = document.getElementById('custAddress').value.trim();
+    show('custAddressError', !address); highlight('custAddress', !address);
+    if (!address) ok = false;
+
+    const date = document.getElementById('svcDate').value;
+    show('svcDateError', !date); highlight('svcDate', !date);
+    if (!date) ok = false;
+
+    const time = document.getElementById('svcTime').value;
+    show('svcTimeError', !time); highlight('svcTime', !time);
+    if (!time) ok = false;
+
+    return ok;
+  }
+
+  // ─── Calculate & Book ────────────────────────────────────────────────────────
+  function calculateAndBook() {
+    if (!validate()) {
+      document.querySelector('.main-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    const travelFee = parseInt(document.getElementById('distance').value) || 0;
+    const subtotal = items.reduce((s, i) => s + i.price, 0);
+    const total = subtotal + travelFee;
+
+    const custName    = document.getElementById('custName').value.trim();
+    const custPhone   = document.getElementById('custPhone').value.trim();
+    const custAddress = document.getElementById('custAddress').value.trim();
+    const svcDate     = document.getElementById('svcDate').value;
+    const svcTime     = document.getElementById('svcTime').value;
+
+    // Booking number: AC-YYYYMMDD-XXXX
+    const dateStr = svcDate.replace(/-/g, '');
+    const rand = String(Math.floor(1000 + Math.random() * 9000));
+    const bookingNo = `AC-${dateStr}-${rand}`;
+
+    const dateFormatted = new Date(svcDate).toLocaleDateString('th-TH', {
+      year: 'numeric', month: 'long', day: 'numeric'
+    });
+
+    const distanceEl = document.getElementById('distance');
+    const distanceLabel = distanceEl.options[distanceEl.selectedIndex].text;
+
+    // Build booking details HTML
+    const itemsHtml = items.map((item, idx) => `
+      <div class="summary-line">
+        <span>${idx + 1}. ${SVC_LABEL[item.type]} (${item.size.toLocaleString()} BTU)</span>
+        <span style="font-weight:500;">${item.price.toLocaleString()} บาท</span>
+      </div>`).join('');
+
+    document.getElementById('bookingNumber').textContent = bookingNo;
+    document.getElementById('bookingDetails').innerHTML = `
+      <div style="margin-bottom:14px;">
+        <div style="font-size:12px; font-weight:500; color:#888780; text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px;">รายการบริการ</div>
+        ${itemsHtml}
+        <div class="summary-line" style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(0,0,0,0.07);">
+          <span style="color:#888780;">ค่าเดินทาง (${distanceLabel})</span>
+          <span style="color:#888780;">${travelFee === 0 ? 'ฟรี' : travelFee.toLocaleString() + ' บาท'}</span>
+        </div>
+        <div class="total-line">
+          <span>ยอดรวมทั้งสิ้น</span>
+          <span style="font-size:18px;">${total.toLocaleString()} <span style="font-size:13px; font-weight:400;">บาท</span></span>
+        </div>
+      </div>
+      <hr class="divider" style="margin-bottom:14px;" />
+      <div style="margin-bottom:14px;">
+        <div style="font-size:12px; font-weight:500; color:#888780; text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px;">ข้อมูลลูกค้า</div>
+        <div class="summary-line"><span style="color:#888780;">ชื่อ-นามสกุล</span><span style="font-weight:500; text-align:right; max-width:55%;">${escHtml(custName)}</span></div>
+        <div class="summary-line"><span style="color:#888780;">เบอร์โทร</span><span style="font-weight:500;">${escHtml(custPhone)}</span></div>
+        <div style="margin-top:8px;">
+          <span style="color:#888780; font-size:14px;">ที่อยู่</span>
+          <div style="font-size:14px; font-weight:500; margin-top:3px; line-height:1.5;">${escHtml(custAddress)}</div>
+        </div>
+      </div>
+      <hr class="divider" style="margin-bottom:14px;" />
+      <div>
+        <div style="font-size:12px; font-weight:500; color:#888780; text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px;">นัดหมายบริการ</div>
+        <div class="summary-line">
+          <span style="color:#888780;">วันที่</span>
+          <span style="font-weight:500;">${dateFormatted}</span>
+        </div>
+        <div class="summary-line">
+          <span style="color:#888780;">เวลา</span>
+          <span style="font-weight:500;">${svcTime} น.</span>
+        </div>
+      </div>
+    `;
+
+    const resultEl = document.getElementById('bookingResult');
+    resultEl.style.display = 'block';
+    resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // ─── Reset ──────────────────────────────────────────────────────────────────
+  function resetForm() {
+    items = [];
+    renderItems();
+    updateLiveSummary();
+    document.getElementById('custName').value = '';
+    document.getElementById('custPhone').value = '';
+    document.getElementById('custAddress').value = '';
+    document.getElementById('svcDate').value = '';
+    document.getElementById('svcTime').value = '';
+    document.getElementById('distance').value = '0';
+    document.getElementById('bookingResult').style.display = 'none';
+    ['custNameError','custPhoneError','custAddressError','svcDateError','svcTimeError','itemsError']
+      .forEach(id => document.getElementById(id).style.display = 'none');
+    ['custName','custPhone','custAddress','svcDate','svcTime']
+      .forEach(id => document.getElementById(id).style.boxShadow = '');
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // Set min date to today
+  document.getElementById('svcDate').min = new Date().toISOString().split('T')[0];
+</script>
+</body>
+</html>
