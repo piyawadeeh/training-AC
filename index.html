@@ -183,6 +183,14 @@
       <h1 style="font-size:23px; font-weight:600; color:#1A1A1A; margin:0;">ระบบคำนวนค่าบริการแอร์</h1>
     </div>
     <p style="font-size:14px; color:#888780; margin:0;">กรอกข้อมูลการบริการเพื่อคำนวนราคาและสร้างใบจองบริการ</p>
+    <!-- Data status banner -->
+    <div id="dataStatus" style="display:inline-flex; align-items:center; gap:6px; margin-top:10px; font-size:13px; color:#888780;">
+      <svg id="statusSpinner" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#888780" stroke-width="2" style="animation:spin 1s linear infinite;">
+        <path d="M21 12a9 9 0 1 1-6.22-8.56"/>
+      </svg>
+      <span id="statusText">กำลังโหลดราคาจาก Google Sheets…</span>
+    </div>
+    <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
   </div>
 
   <!-- Main Grid -->
@@ -368,7 +376,7 @@
       </summary>
       <div style="margin-top:12px; overflow-x:auto;">
         <table style="width:100%; border-collapse:collapse; font-size:13px; background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-          <thead>
+          <thead id="refThead">
             <tr style="background:#1A1A1A; color:#fff;">
               <th style="padding:10px 16px; text-align:left; font-weight:500;">บริการ</th>
               <th style="padding:10px 16px; text-align:right; font-weight:500;">9,000 BTU</th>
@@ -377,7 +385,7 @@
               <th style="padding:10px 16px; text-align:right; font-weight:500;">24,000 BTU</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody id="refTbody">
             <tr style="border-bottom:1px solid rgba(0,0,0,0.07);">
               <td style="padding:10px 16px; font-weight:500;">ล้างแอร์</td>
               <td style="padding:10px 16px; text-align:right; color:#1A1A1A;">600</td>
@@ -407,13 +415,192 @@
   </div>
 
 <script>
-  // ─── Data ───────────────────────────────────────────────────────────────────
+  // ─── Google Sheets CSV Source ────────────────────────────────────────────────
+  const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTp_FuZjW80LvnvwPSSXADh17kveaslzV81GCp0_2Y0DtEyjEdaAUqBc60pji0UomsJw8cNS7I6Y1LV/pub?output=csv';
+
+  // ─── Data (defaults — overwritten by sheet on load) ──────────────────────────
   const RATES = {
     clean:   { 9000: 600,  12000: 700,  18000: 900,  24000: 1100 },
     repair:  { 9000: 1200, 12000: 1500, 18000: 1800, 24000: 2200 },
     install: { 9000: 2000, 12000: 2500, 18000: 3000, 24000: 3500 },
   };
   const SVC_LABEL = { clean: 'ล้างแอร์', repair: 'ซ่อมแอร์', install: 'ติดตั้งแอร์' };
+
+  // Keyword → internal key mapping (Thai)
+  const SVC_KEY_MAP = {
+    'ล้างแอร์': 'clean', 'ล้าง': 'clean',
+    'ซ่อมแอร์': 'repair', 'ซ่อม': 'repair',
+    'ติดตั้งแอร์': 'install', 'ติดตั้ง': 'install',
+  };
+
+  // ─── CSV Parser ──────────────────────────────────────────────────────────────
+  function parseCSV(text) {
+    const rows = [];
+    for (const line of text.replace(/\r/g, '').split('\n')) {
+      const cells = [];
+      let cur = '', inQ = false;
+      for (const ch of line) {
+        if (ch === '"') { inQ = !inQ; continue; }
+        if (ch === ',' && !inQ) { cells.push(cur.trim()); cur = ''; continue; }
+        cur += ch;
+      }
+      cells.push(cur.trim());
+      if (cells.some(c => c !== '')) rows.push(cells);
+    }
+    return rows;
+  }
+
+  function toNum(str) {
+    const n = parseFloat(String(str).replace(/[,\s฿บาท]/g, ''));
+    return isNaN(n) ? null : n;
+  }
+
+  // ─── Apply parsed sheet data ─────────────────────────────────────────────────
+  function applySheetData(rows) {
+    let updated = { rates: false, distance: false };
+
+    // ── 1. Find service price block ──────────────────────────────────────────
+    // Detect header row: contains numeric BTU values (4-5 digits) in ≥2 columns
+    let headerIdx = -1, btuCols = []; // btuCols[colIndex] = BTU number
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const btuFound = row.map((c, j) => ({ j, btu: toNum(c) }))
+                          .filter(x => x.btu && x.btu >= 4000 && x.btu <= 60000);
+      if (btuFound.length >= 2) {
+        headerIdx = i;
+        btuCols = row.map(c => {
+          const n = toNum(c);
+          return n && n >= 4000 && n <= 60000 ? n : null;
+        });
+        break;
+      }
+    }
+
+    if (headerIdx >= 0) {
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const row = rows[i];
+        const label = (row[0] || '').trim();
+        const svcKey = Object.keys(SVC_KEY_MAP).find(k => label.includes(k));
+        if (!svcKey) continue;
+        const key = SVC_KEY_MAP[svcKey];
+        RATES[key] = {};
+        btuCols.forEach((btu, j) => {
+          if (!btu) return;
+          const price = toNum(row[j]);
+          if (price !== null) RATES[key][btu] = price;
+        });
+        updated.rates = true;
+      }
+    } else {
+      // Layout B: BTU as rows, service types as columns
+      // Header row contains service type names
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const svcCols = row.map((c, j) => {
+          const k = Object.keys(SVC_KEY_MAP).find(k => c.includes(k));
+          return k ? { j, key: SVC_KEY_MAP[k] } : null;
+        }).filter(Boolean);
+
+        if (svcCols.length >= 2) {
+          for (let r = i + 1; r < rows.length; r++) {
+            const btu = toNum(rows[r][0]);
+            if (!btu || btu < 4000) continue;
+            svcCols.forEach(({ j, key }) => {
+              const price = toNum(rows[r][j]);
+              if (price !== null) {
+                if (!RATES[key]) RATES[key] = {};
+                RATES[key][btu] = price;
+                updated.rates = true;
+              }
+            });
+          }
+          break;
+        }
+      }
+    }
+
+    // Update BTU size dropdown options from detected BTU list
+    const allBtus = [...new Set(
+      Object.values(RATES).flatMap(r => Object.keys(r).map(Number))
+    )].sort((a, b) => a - b);
+    if (allBtus.length > 0) {
+      document.getElementById('svcSize').innerHTML =
+        '<option value="">-- เลือกขนาด --</option>' +
+        allBtus.map(b => `<option value="${b}">${b.toLocaleString()} BTU</option>`).join('');
+    }
+
+    // ── 2. Find distance block ───────────────────────────────────────────────
+    // Rows where col0 mentions กม/กิโล/km and col1 is a number
+    const distRows = [];
+    for (const row of rows) {
+      const label = (row[0] || '').trim();
+      if (!label) continue;
+      const isDistRow = /กม|กิโล|km|kilomet/i.test(label) ||
+                        /^\d+\s*[-–]\s*\d+/.test(label) ||
+                        /ไม่เกิน\s*\d+|มากกว่า\s*\d+|เกิน\s*\d+/i.test(label);
+      if (!isDistRow) continue;
+      const fee = toNum(row[1] ?? row[row.length - 1]);
+      if (fee !== null) distRows.push({ label, fee });
+    }
+
+    if (distRows.length > 0) {
+      document.getElementById('distance').innerHTML = distRows.map(d =>
+        `<option value="${d.fee}">${d.label}${d.fee === 0 ? ' (ฟรี)' : ' (+' + d.fee.toLocaleString() + ' บาท)'}</option>`
+      ).join('');
+      updated.distance = true;
+    }
+
+    // ── 3. Refresh reference table ───────────────────────────────────────────
+    rebuildRefTable(allBtus);
+
+    return updated;
+  }
+
+  function rebuildRefTable(btus) {
+    if (!btus || btus.length === 0) return;
+    const thead = document.getElementById('refThead');
+    const tbody = document.getElementById('refTbody');
+    if (!thead || !tbody) return;
+    thead.innerHTML = '<tr style="background:#1A1A1A; color:#fff;">' +
+      '<th style="padding:10px 16px; text-align:left; font-weight:500;">บริการ</th>' +
+      btus.map(b => `<th style="padding:10px 16px; text-align:right; font-weight:500;">${b.toLocaleString()} BTU</th>`).join('') +
+      '</tr>';
+    tbody.innerHTML = Object.entries(SVC_LABEL).map(([key, label], idx) =>
+      `<tr style="${idx % 2 === 1 ? 'background:rgb(249,249,247);' : ''}border-bottom:1px solid rgba(0,0,0,0.07);">
+        <td style="padding:10px 16px; font-weight:500;">${label}</td>
+        ${btus.map(b => `<td style="padding:10px 16px; text-align:right;">${(RATES[key]?.[b] ?? '—').toLocaleString()}</td>`).join('')}
+      </tr>`
+    ).join('');
+  }
+
+  // ─── Fetch from Google Sheets ────────────────────────────────────────────────
+  async function loadPricingFromSheet() {
+    try {
+      const res = await fetch(SHEET_URL);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      const rows = parseCSV(text);
+      const updated = applySheetData(rows);
+      setStatus('success', `โหลดราคาจาก Google Sheets สำเร็จ · อัปเดตล่าสุด ${new Date().toLocaleTimeString('th-TH')}`);
+    } catch (err) {
+      setStatus('error', 'โหลดราคาจาก Sheets ไม่ได้ — ใช้ราคาตั้งต้นแทน');
+      console.warn('[Sheet]', err);
+    }
+  }
+
+  function setStatus(type, msg) {
+    const banner = document.getElementById('dataStatus');
+    const spinner = document.getElementById('statusSpinner');
+    const text = document.getElementById('statusText');
+    const icons = {
+      success: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#27ae60" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+      error:   `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c0392b" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+    };
+    spinner.outerHTML = icons[type] || spinner.outerHTML;
+    text.textContent = msg;
+    text.style.color = type === 'success' ? '#27ae60' : type === 'error' ? '#c0392b' : '#888780';
+  }
 
   let items = []; // { id, type, size, price }
 
@@ -654,8 +841,9 @@
     return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
-  // Set min date to today
+  // ─── Init ────────────────────────────────────────────────────────────────────
   document.getElementById('svcDate').min = new Date().toISOString().split('T')[0];
+  loadPricingFromSheet();
 </script>
 </body>
 </html>
